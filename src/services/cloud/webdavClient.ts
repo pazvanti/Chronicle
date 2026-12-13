@@ -341,7 +341,8 @@ export async function listFiles(config: WebDavConfig, subPath: string = ''): Pro
       lowerName.endsWith('.markdown') ||
       lowerName.endsWith('.mdown') ||
       lowerName.endsWith('.mkd');
-    const isManuscript = isChronicle || isEpub || isMarkdown;
+    const isDocx = lowerName.endsWith('.docx');
+    const isManuscript = isChronicle || isEpub || isMarkdown || isDocx;
 
     let type: WebDavFileItem['type'] = 'other';
     if (isDirectory) {
@@ -352,6 +353,8 @@ export async function listFiles(config: WebDavConfig, subPath: string = ''): Pro
       type = 'epub';
     } else if (isMarkdown) {
       type = 'markdown';
+    } else if (isDocx) {
+      type = 'docx';
     }
 
     const itemRelativePath = cleanSubPath ? `${cleanSubPath}/${displayName}` : displayName;

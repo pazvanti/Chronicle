@@ -263,7 +263,7 @@ export const CloudFileBrowserModal: React.FC<CloudFileBrowserModalProps> = ({ on
           type="file"
           ref={uploadInputRef}
           onChange={handleUploadLocalFile}
-          accept=".chronicle,.epub,.md,.markdown,.mdown,.mkd"
+          accept=".chronicle,.epub,.md,.markdown,.mdown,.mkd,.docx"
           style={{ display: 'none' }}
         />
 
@@ -333,7 +333,7 @@ export const CloudFileBrowserModal: React.FC<CloudFileBrowserModalProps> = ({ on
                   className="btn btn-ghost btn-sm"
                   onClick={() => uploadInputRef.current?.click()}
                   disabled={isUploading}
-                  title="Upload .chronicle, .epub, or .md from computer to cloud"
+                  title="Upload .chronicle, .epub, .md, or .docx from computer to cloud"
                 >
                   {isUploading ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
                   <span>Upload</span>
@@ -596,6 +596,8 @@ export const CloudFileBrowserModal: React.FC<CloudFileBrowserModalProps> = ({ on
                                 <BookOpen size={16} color="#10b981" style={{ flexShrink: 0 }} />
                               ) : file.type === 'markdown' ? (
                                 <FileText size={16} color="#38bdf8" style={{ flexShrink: 0 }} />
+                              ) : file.type === 'docx' ? (
+                                <FileText size={16} color="#60a5fa" style={{ flexShrink: 0 }} />
                               ) : isDir ? (
                                 <Folder size={16} color="#f59e0b" style={{ flexShrink: 0 }} />
                               ) : (
@@ -656,6 +658,19 @@ export const CloudFileBrowserModal: React.FC<CloudFileBrowserModalProps> = ({ on
                                 }}
                               >
                                 Markdown
+                              </span>
+                            ) : file.type === 'docx' ? (
+                              <span
+                                style={{
+                                  fontSize: '0.7rem',
+                                  fontWeight: 600,
+                                  padding: '2px 6px',
+                                  borderRadius: '4px',
+                                  backgroundColor: 'rgba(96, 165, 250, 0.15)',
+                                  color: '#60a5fa',
+                                }}
+                              >
+                                DOCX
                               </span>
                             ) : isDir ? (
                               <span

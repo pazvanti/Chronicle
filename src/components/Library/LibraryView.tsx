@@ -166,7 +166,7 @@ export const LibraryView: React.FC = () => {
         type="file"
         ref={fileInputRef}
         onChange={handleFileChange}
-        accept=".chronicle,.epub,.md,.markdown,.mdown,.mkd"
+        accept=".chronicle,.epub,.md,.markdown,.mdown,.mkd,.docx"
         style={{ display: 'none' }}
       />
 

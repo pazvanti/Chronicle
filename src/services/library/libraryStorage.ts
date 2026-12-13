@@ -13,7 +13,7 @@ export interface LibraryBookItem {
   filePath?: string; // For local files
   cloudHref?: string; // For cloud files
   cloudFileName?: string; // For cloud files
-  fileType: 'chronicle' | 'epub' | 'markdown';
+  fileType: 'chronicle' | 'epub' | 'markdown' | 'docx';
   coverDataUrl?: string; // High-quality compact thumbnail for instant display
   lastOpened: number; // Timestamp (Date.now())
   chapterCount?: number;

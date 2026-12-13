@@ -52,7 +52,8 @@ export const WelcomeScreen: React.FC = () => {
         lower.endsWith('.md') ||
         lower.endsWith('.markdown') ||
         lower.endsWith('.mdown') ||
-        lower.endsWith('.mkd')
+        lower.endsWith('.mkd') ||
+        lower.endsWith('.docx')
       ) {
         loadAnyFile(file);
       }
@@ -69,7 +70,7 @@ export const WelcomeScreen: React.FC = () => {
         type="file"
         ref={fileInputRef}
         onChange={handleFileChange}
-        accept=".chronicle,.epub,.md,.markdown,.mdown,.mkd"
+        accept=".chronicle,.epub,.md,.markdown,.mdown,.mkd,.docx"
         style={{ display: 'none' }}
       />
 

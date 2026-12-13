@@ -175,7 +175,8 @@ const AppContent: React.FC = () => {
         lower.endsWith('.md') ||
         lower.endsWith('.markdown') ||
         lower.endsWith('.mdown') ||
-        lower.endsWith('.mkd')
+        lower.endsWith('.mkd') ||
+        lower.endsWith('.docx')
       ) {
         stopAudio();
         loadAnyFile(file);
@@ -203,7 +204,7 @@ const AppContent: React.FC = () => {
         type="file"
         ref={globalFileInputRef}
         onChange={handleFileSelect}
-        accept=".chronicle,.epub,.md,.markdown,.mdown,.mkd"
+        accept=".chronicle,.epub,.md,.markdown,.mdown,.mkd,.docx"
         style={{ display: 'none' }}
       />
 
@@ -265,7 +266,7 @@ const AppContent: React.FC = () => {
         <div className="global-drag-overlay">
           <Upload size={64} color="#ffffff" style={{ marginBottom: '1rem' }} />
           <h2 style={{ fontSize: '1.8rem', fontWeight: 700, color: '#ffffff' }}>
-            Drop Chronicle project or EPUB file here to open
+            Drop Chronicle project, EPUB, DOCX, or Markdown file here to open
           </h2>
         </div>
       )}

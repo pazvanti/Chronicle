@@ -58,6 +58,7 @@ import {
   isChronicleProjectFile,
 } from '../services/epub/projectFormat';
 import { isMarkdownFile, parseMarkdownToBook } from '../services/epub/markdownImporter';
+import { isDocxFile, parseDocxToBook } from '../services/epub/docxImporter';
 import { WebDavConfig, StorageTarget, WebDavFileMetadata } from '../types/cloud';
 import { UiTheme, CustomTheme } from '../types/theme';
 import { applyActiveTheme, resolvePaletteSecondary } from '../services/theme/customThemeService';
@@ -401,7 +402,7 @@ interface EpubContextType {
     filePath?: string | null,
     cloudHref?: string | null,
     cloudFileName?: string | null,
-    fileType?: 'chronicle' | 'epub' | 'markdown'
+    fileType?: 'chronicle' | 'epub' | 'markdown' | 'docx'
   ) => Promise<void>;
 }
 
@@ -717,7 +718,7 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       filePath?: string | null,
       cloudHref?: string | null,
       cloudFileName?: string | null,
-      fileType: 'chronicle' | 'epub' | 'markdown' = 'chronicle'
+      fileType: 'chronicle' | 'epub' | 'markdown' | 'docx' = 'chronicle'
     ) => {
       try {
         const id =
@@ -1946,17 +1947,20 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           }
           recordToLibrary(projectBook, 'local', nativePath || null, null, null, 'chronicle');
           showNotification('success', `Opened Chronicle "${projectBook.metadata.title}" successfully!`);
-        } else if (isMarkdownFile(file)) {
-          const text = await file.text();
-          const mdBook = await parseMarkdownToBook(text, file.name);
-          const chroniclePath = nativePath ? nativePath.replace(/\.(md|markdown|mdown|mkd)$/i, '.chronicle') : null;
+        } else if (isMarkdownFile(file) || isDocxFile(file)) {
+          const isDocx = isDocxFile(file);
+          const importedBook = isDocx
+            ? await parseDocxToBook(buffer, file.name)
+            : await parseMarkdownToBook(await file.text(), file.name);
+          const extRe = isDocx ? /\.docx$/i : /\.(md|markdown|mdown|mkd)$/i;
+          const chroniclePath = nativePath ? nativePath.replace(extRe, '.chronicle') : null;
           const newSession = createSessionFromBook(
-            mdBook,
+            importedBook,
             'local',
             chroniclePath,
             null,
             true,
-            mdBook.chapters[0]?.id || null
+            importedBook.chapters[0]?.id || null
           );
           const nextFiles = [...openFilesRef.current, newSession];
           openFilesRef.current = nextFiles;
@@ -1965,13 +1969,13 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           setActiveFileId(newSession.id);
           activeFileIdRef.current = newSession.id;
 
-          bookRef.current = mdBook;
-          setBook(mdBook);
+          bookRef.current = importedBook;
+          setBook(importedBook);
           setBookSessionId(newSession.bookSessionId);
-          extractCssFromBook(mdBook);
-          if (mdBook.chapters.length > 0) {
-            setActiveChapterId(mdBook.chapters[0].id);
-            activeChapterIdRef.current = mdBook.chapters[0].id;
+          extractCssFromBook(importedBook);
+          if (importedBook.chapters.length > 0) {
+            setActiveChapterId(importedBook.chapters[0].id);
+            activeChapterIdRef.current = importedBook.chapters[0].id;
           }
           setStorageTarget('local');
           storageTargetRef.current = 'local';
@@ -1987,12 +1991,20 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           isDirtyRef.current = true;
           setViewModeState('editor');
           if (isTauri() && chroniclePath) {
-            saveDesktopSession(chroniclePath, mdBook.chapters[0]?.id || null);
+            saveDesktopSession(chroniclePath, importedBook.chapters[0]?.id || null);
           }
-          recordToLibrary(mdBook, 'local', chroniclePath, null, null, 'markdown');
+          recordToLibrary(
+            importedBook,
+            'local',
+            chroniclePath,
+            null,
+            null,
+            isDocx ? 'docx' : 'markdown'
+          );
           showNotification(
             'success',
-            `Imported Markdown "${mdBook.metadata.title}" (${mdBook.chapters.length} chapter${mdBook.chapters.length === 1 ? '' : 's'
+            `Imported ${isDocx ? 'DOCX' : 'Markdown'} "${importedBook.metadata.title}" (${importedBook.chapters.length} chapter${
+              importedBook.chapters.length === 1 ? '' : 's'
             })! Ready to edit and save as .chronicle`
           );
         } else {
@@ -2143,21 +2155,19 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           } else {
             showNotification('success', `Opened Chronicle "${projectBook.metadata.title}" successfully!`);
           }
-        } else if (
-          lower.endsWith('.md') ||
-          lower.endsWith('.markdown') ||
-          lower.endsWith('.mdown') ||
-          lower.endsWith('.mkd')
-        ) {
-          const text = new TextDecoder().decode(uint8);
-          const mdBook = await parseMarkdownToBook(text, fileName);
-          const targetChapterId = (initialChapterId && mdBook.chapters.some(c => c.id === initialChapterId))
+        } else if (isMarkdownFile(fileName) || isDocxFile(fileName)) {
+          const isDocx = isDocxFile(fileName);
+          const importedBook = isDocx
+            ? await parseDocxToBook(uint8, fileName)
+            : await parseMarkdownToBook(new TextDecoder().decode(uint8), fileName);
+          const targetChapterId = (initialChapterId && importedBook.chapters.some(c => c.id === initialChapterId))
             ? initialChapterId
-            : (mdBook.chapters[0]?.id || null);
-          const chroniclePath = filePath.replace(/\.(md|markdown|mdown|mkd)$/i, '.chronicle');
+            : (importedBook.chapters[0]?.id || null);
+          const extRe = isDocx ? /\.docx$/i : /\.(md|markdown|mdown|mkd)$/i;
+          const chroniclePath = filePath.replace(extRe, '.chronicle');
 
           const newSession = createSessionFromBook(
-            mdBook,
+            importedBook,
             'local',
             chroniclePath,
             null,
@@ -2171,10 +2181,10 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           setActiveFileId(newSession.id);
           activeFileIdRef.current = newSession.id;
 
-          bookRef.current = mdBook;
-          setBook(mdBook);
+          bookRef.current = importedBook;
+          setBook(importedBook);
           setBookSessionId(newSession.bookSessionId);
-          extractCssFromBook(mdBook);
+          extractCssFromBook(importedBook);
           if (targetChapterId) {
             setActiveChapterId(targetChapterId);
             activeChapterIdRef.current = targetChapterId;
@@ -2195,16 +2205,23 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           if (isTauri()) {
             saveDesktopSession(filePath, targetChapterId);
           }
-          recordToLibrary(mdBook, 'local', chroniclePath, null, null, 'markdown');
+          recordToLibrary(
+            importedBook,
+            'local',
+            chroniclePath,
+            null,
+            null,
+            isDocx ? 'docx' : 'markdown'
+          );
           if (isRestore) {
-            const ch = mdBook.chapters.find(c => c.id === targetChapterId);
+            const ch = importedBook.chapters.find(c => c.id === targetChapterId);
             const chTitle = ch?.title ? ` at "${ch.title}"` : '';
-            showNotification('info', `Resumed "${mdBook.metadata.title}"${chTitle}`);
+            showNotification('info', `Resumed "${importedBook.metadata.title}"${chTitle}`);
           } else {
             showNotification(
               'success',
-              `Imported Markdown "${mdBook.metadata.title}" (${mdBook.chapters.length} chapter${
-                mdBook.chapters.length === 1 ? '' : 's'
+              `Imported ${isDocx ? 'DOCX' : 'Markdown'} "${importedBook.metadata.title}" (${importedBook.chapters.length} chapter${
+                importedBook.chapters.length === 1 ? '' : 's'
               })! Ready to edit and save as .chronicle`
             );
           }
@@ -3343,16 +3360,19 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           } else {
             showNotification('success', `Opened Chronicle "${projectBook.metadata.title}" from WebDAV!`);
           }
-        } else if (isMarkdownFile(filename)) {
-          const text = await blob.text();
-          const mdBook = await parseMarkdownToBook(text, filename);
-          const targetChapterId = (restoreChapterId && mdBook.chapters.some(c => c.id === restoreChapterId))
+        } else if (isMarkdownFile(filename) || isDocxFile(filename)) {
+          const isDocx = isDocxFile(filename);
+          const importedBook = isDocx
+            ? await parseDocxToBook(await blob.arrayBuffer(), filename)
+            : await parseMarkdownToBook(await blob.text(), filename);
+          const targetChapterId = (restoreChapterId && importedBook.chapters.some(c => c.id === restoreChapterId))
             ? restoreChapterId
-            : (mdBook.chapters[0]?.id || null);
-          const destCloudName = storedPath.replace(/\.(md|markdown|mdown|mkd)$/i, '.chronicle');
+            : (importedBook.chapters[0]?.id || null);
+          const extRe = isDocx ? /\.docx$/i : /\.(md|markdown|mdown|mkd)$/i;
+          const destCloudName = storedPath.replace(extRe, '.chronicle');
 
           const newSession = createSessionFromBook(
-            mdBook,
+            importedBook,
             'cloud',
             null,
             destCloudName,
@@ -3382,10 +3402,10 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           setActiveFileId(sessionToUse.id);
           activeFileIdRef.current = sessionToUse.id;
 
-          bookRef.current = mdBook;
-          setBook(mdBook);
+          bookRef.current = importedBook;
+          setBook(importedBook);
           setBookSessionId(sessionToUse.bookSessionId);
-          extractCssFromBook(mdBook);
+          extractCssFromBook(importedBook);
           if (targetChapterId) {
             setActiveChapterId(targetChapterId);
             activeChapterIdRef.current = targetChapterId;
@@ -3405,7 +3425,14 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           if (isTauri()) {
             saveCloudDesktopSession(href, destCloudName, targetChapterId);
           }
-          recordToLibrary(mdBook, 'cloud', null, href, destCloudName, 'markdown');
+          recordToLibrary(
+            importedBook,
+            'cloud',
+            null,
+            href,
+            destCloudName,
+            isDocx ? 'docx' : 'markdown'
+          );
           setCastPresenceData(null);
           castPresenceDataRef.current = null;
           setIsPresenceCacheValid(false);
@@ -3414,13 +3441,14 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           isDirtyRef.current = true;
           setViewModeState('editor');
           if (isRestore) {
-            const ch = mdBook.chapters.find(c => c.id === targetChapterId);
+            const ch = importedBook.chapters.find(c => c.id === targetChapterId);
             const chTitle = ch?.title ? ` at "${ch.title}"` : '';
-            showNotification('info', `Resumed "${mdBook.metadata.title}"${chTitle} from WebDAV cloud`);
+            showNotification('info', `Resumed "${importedBook.metadata.title}"${chTitle} from WebDAV cloud`);
           } else {
             showNotification(
               'success',
-              `Imported Markdown "${mdBook.metadata.title}" (${mdBook.chapters.length} chapter${mdBook.chapters.length === 1 ? '' : 's'
+              `Imported ${isDocx ? 'DOCX' : 'Markdown'} "${importedBook.metadata.title}" (${importedBook.chapters.length} chapter${
+                importedBook.chapters.length === 1 ? '' : 's'
               }) from WebDAV!`
             );
           }

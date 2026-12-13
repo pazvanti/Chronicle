@@ -4,9 +4,10 @@ use std::path::Path;
 #[tauri::command]
 async fn pick_file_to_open() -> Option<String> {
     let file = rfd::AsyncFileDialog::new()
-        .add_filter("Manuscript Files (*.chronicle, *.epub, *.md)", &["chronicle", "epub", "md", "markdown", "mdown", "mkd"])
+        .add_filter("Manuscript Files (*.chronicle, *.epub, *.md, *.docx)", &["chronicle", "epub", "md", "markdown", "mdown", "mkd", "docx"])
         .add_filter("Chronicle Project (*.chronicle)", &["chronicle"])
         .add_filter("EPUB Books (*.epub)", &["epub"])
+        .add_filter("Word Documents (*.docx)", &["docx"])
         .add_filter("Markdown Files (*.md, *.markdown)", &["md", "markdown", "mdown", "mkd"])
         .add_filter("All Files (*.*)", &["*"])
         .pick_file()
