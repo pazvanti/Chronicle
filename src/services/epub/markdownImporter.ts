@@ -7,6 +7,7 @@ import {
   EpubAsset,
 } from '../../types/project';
 import { calculateWordCount, escapeXml, wrapInXhtml } from './htmlUtils';
+import { normalizeBookIdentifier } from './epubExporter';
 
 export interface MarkdownMetadata {
   title?: string;
@@ -649,7 +650,7 @@ export async function parseMarkdownToBook(
   const author = frontmatter.author || frontmatter.creator || 'Unknown Author';
   const language = frontmatter.language || 'en';
   const pubdate = frontmatter.pubdate || frontmatter.date || new Date().toISOString().split('T')[0];
-  const identifier = `urn:uuid:${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 9)}`;
+  const identifier = normalizeBookIdentifier();
 
   // 3. Prepare default stylesheet and support files
   const cssContent = getDefaultMarkdownStyles();
@@ -793,7 +794,7 @@ export async function parseMarkdownToBook(
     <dc:creator id="creator">${escapeXml(author)}</dc:creator>
     <dc:language>${language}</dc:language>
     <dc:date>${pubdate}</dc:date>
-    <meta property="dcterms:modified">${new Date().toISOString()}</meta>
+    <meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')}</meta>
   </metadata>
   <manifest>
     ${Object.values(manifest)

@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import { zlibSync } from 'fflate';
 import { EpubBook, EpubAsset, EpubChapter } from '../../types/project';
 import { resolvePath } from './pathUtils';
+import { saveFileWithDialog } from '../native/tauriFs';
 
 // Enable FlateEncode compression for jsPDF PNG images
 if (typeof globalThis !== 'undefined' && !(globalThis as unknown as { zlibSync?: unknown }).zlibSync) {
@@ -1567,14 +1568,27 @@ export async function generateVectorPdf(
 }
 
 /**
- * Convenience method to generate and trigger download of publication-ready vector PDF
+ * Convenience method to generate and prompt user to save publication-ready vector PDF
  */
 export async function exportBookToVectorPdf(
   book: EpubBook,
-  options: PdfBookOptions = {}
-): Promise<void> {
+  options: PdfBookOptions = {},
+  onStartGenerating?: () => void
+): Promise<boolean> {
   const meta = book.metadata;
   const cleanTitle = (meta.title || 'book').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const doc = await generateVectorPdf(book, options);
-  doc.save(`${cleanTitle}.pdf`);
+  const result = await saveFileWithDialog(
+    `${cleanTitle}.pdf`,
+    {
+      name: 'PDF Document',
+      extensions: ['pdf'],
+      mimeType: 'application/pdf',
+    },
+    async () => {
+      onStartGenerating?.();
+      const doc = await generateVectorPdf(book, options);
+      return doc.output('blob');
+    }
+  );
+  return result.saved;
 }

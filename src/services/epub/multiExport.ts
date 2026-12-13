@@ -1,19 +1,17 @@
 import { EpubBook } from '../../types/project';
 import { injectAssetUrls } from './htmlUtils';
+import { saveFileWithDialog, SaveFileFilter } from '../native/tauriFs';
 
 /**
- * Downloads a text/blob file in browser
+ * Prompts the user for a destination (or falls back to browser download) and saves the exported file.
  */
-function triggerDownload(content: string | Blob, filename: string, mimeType: string) {
-  const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+async function saveExport(
+  content: string | Blob | (() => Promise<Blob | string>),
+  filename: string,
+  filter: SaveFileFilter
+): Promise<boolean> {
+  const result = await saveFileWithDialog(filename, filter, content);
+  return result.saved;
 }
 
 /**
@@ -22,10 +20,11 @@ function triggerDownload(content: string | Blob, filename: string, mimeType: str
  */
 export async function exportToPdfDirect(
   book: EpubBook,
-  options?: import('./pdfBookTypesetter').PdfBookOptions
-): Promise<void> {
+  options?: import('./pdfBookTypesetter').PdfBookOptions,
+  onStartGenerating?: () => void
+): Promise<boolean> {
   const { exportBookToVectorPdf } = await import('./pdfBookTypesetter');
-  await exportBookToVectorPdf(book, options);
+  return await exportBookToVectorPdf(book, options, onStartGenerating);
 }
 
 /**
@@ -91,7 +90,7 @@ function htmlToMarkdown(html: string): string {
 /**
  * Exports book as Markdown document (.md)
  */
-export function exportToMarkdown(book: EpubBook) {
+export async function exportToMarkdown(book: EpubBook): Promise<boolean> {
   const meta = book.metadata;
   const cleanTitle = (meta.title || 'book').replace(/[^a-zA-Z0-9_-]/g, '_');
 
@@ -116,13 +115,17 @@ description: "${(meta.description || '').replace(/"/g, '\\"')}"
     md += '\n\n';
   });
 
-  triggerDownload(md, `${cleanTitle}.md`, 'text/markdown;charset=utf-8');
+  return await saveExport(md, `${cleanTitle}.md`, {
+    name: 'Markdown File',
+    extensions: ['md', 'markdown'],
+    mimeType: 'text/markdown;charset=utf-8',
+  });
 }
 
 /**
  * Exports book as Plain Text (.txt)
  */
-export function exportToPlainText(book: EpubBook) {
+export async function exportToPlainText(book: EpubBook): Promise<boolean> {
   const meta = book.metadata;
   const cleanTitle = (meta.title || 'book').replace(/[^a-zA-Z0-9_-]/g, '_');
 
@@ -144,13 +147,17 @@ export function exportToPlainText(book: EpubBook) {
     txt += plain.trim().replace(/\n{3,}/g, '\n\n') + '\n\n';
   });
 
-  triggerDownload(txt, `${cleanTitle}.txt`, 'text/plain;charset=utf-8');
+  return await saveExport(txt, `${cleanTitle}.txt`, {
+    name: 'Plain Text File',
+    extensions: ['txt'],
+    mimeType: 'text/plain;charset=utf-8',
+  });
 }
 
 /**
  * Exports book as Single Standalone HTML Document (.html)
  */
-export function exportToSingleHtml(book: EpubBook) {
+export async function exportToSingleHtml(book: EpubBook): Promise<boolean> {
   const meta = book.metadata;
   const cleanTitle = (meta.title || 'book').replace(/[^a-zA-Z0-9_-]/g, '_');
 
@@ -231,13 +238,17 @@ export function exportToSingleHtml(book: EpubBook) {
 </body>
 </html>`;
 
-  triggerDownload(html, `${cleanTitle}.html`, 'text/html;charset=utf-8');
+  return await saveExport(html, `${cleanTitle}.html`, {
+    name: 'HTML Document',
+    extensions: ['html', 'htm'],
+    mimeType: 'text/html;charset=utf-8',
+  });
 }
 
 /**
  * Exports book as JSON archive (.json)
  */
-export function exportToJson(book: EpubBook) {
+export async function exportToJson(book: EpubBook): Promise<boolean> {
   const meta = book.metadata;
   const cleanTitle = (meta.title || 'book').replace(/[^a-zA-Z0-9_-]/g, '_');
 
@@ -259,7 +270,11 @@ export function exportToJson(book: EpubBook) {
   };
 
   const jsonStr = JSON.stringify(jsonBundle, null, 2);
-  triggerDownload(jsonStr, `${cleanTitle}_backup.json`, 'application/json;charset=utf-8');
+  return await saveExport(jsonStr, `${cleanTitle}_backup.json`, {
+    name: 'JSON File',
+    extensions: ['json'],
+    mimeType: 'application/json;charset=utf-8',
+  });
 }
 
 /**
@@ -465,15 +480,22 @@ export function openPrintPdfView(
  */
 export async function exportToShunnDocx(
   book: EpubBook,
-  options?: import('./shunnManuscriptExporter').ShunnExportOptions
-): Promise<void> {
-  const { exportToShunnManuscriptDocx } = await import('./shunnManuscriptExporter');
+  options?: import('./shunnManuscriptExporter').ShunnExportOptions,
+  onStartGenerating?: () => void
+): Promise<boolean> {
   const meta = book.metadata;
   const cleanTitle = (meta.title || 'manuscript').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const blob = await exportToShunnManuscriptDocx(book, options);
-  triggerDownload(
-    blob,
+  return await saveExport(
+    async () => {
+      onStartGenerating?.();
+      const { exportToShunnManuscriptDocx } = await import('./shunnManuscriptExporter');
+      return await exportToShunnManuscriptDocx(book, options);
+    },
     `${cleanTitle}_Shunn_Manuscript.docx`,
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    {
+      name: 'Word Document',
+      extensions: ['docx'],
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    }
   );
 }

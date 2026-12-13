@@ -15,10 +15,23 @@ async fn pick_file_to_open() -> Option<String> {
 }
 
 #[tauri::command]
-async fn pick_file_to_save(default_name: Option<String>) -> Option<String> {
-    let mut dialog = rfd::AsyncFileDialog::new()
-        .add_filter("Chronicle Project (*.chronicle)", &["chronicle"])
-        .add_filter("All Files (*.*)", &["*"]);
+async fn pick_file_to_save(
+    default_name: Option<String>,
+    filter_name: Option<String>,
+    extensions: Option<Vec<String>>,
+) -> Option<String> {
+    let mut dialog = rfd::AsyncFileDialog::new();
+
+    if let (Some(name), Some(exts)) = (filter_name, extensions) {
+        let ext_refs: Vec<&str> = exts.iter().map(|s| s.as_str()).collect();
+        if !ext_refs.is_empty() {
+            dialog = dialog.add_filter(&name, &ext_refs);
+        }
+    } else {
+        dialog = dialog.add_filter("Chronicle Project (*.chronicle)", &["chronicle"]);
+    }
+
+    dialog = dialog.add_filter("All Files (*.*)", &["*"]);
 
     if let Some(ref name) = default_name {
         dialog = dialog.set_file_name(name);

@@ -88,6 +88,7 @@ import {
   readLocalBinaryFile,
   writeLocalBinaryFile,
   checkLocalFileExists,
+  saveFileWithDialog,
 } from '../services/native/tauriFs';
 import {
   saveDesktopSession,
@@ -239,7 +240,7 @@ interface EpubContextType {
   updateCoverImage: (file: File | Blob, mediaType?: string) => Promise<void>;
   generateCustomCover: (svgString: string) => Promise<void>;
   resetToDefaultCover: () => Promise<void>;
-  exportAndDownload: () => Promise<void>;
+  exportAndDownload: () => Promise<boolean>;
   showNotification: (
     type: 'success' | 'error' | 'info' | 'update',
     message: string,
@@ -3900,15 +3901,30 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             }
           } else {
             const downloadName = customFilename || `${cleanTitle}.chronicle`;
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = downloadName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            recordToLibrary(saveSnapshot, 'local', downloadName, null, null, 'chronicle');
+            let savedName = downloadName;
+            if (forceSaveAs && !isAutoSave) {
+              const res = await saveFileWithDialog(
+                downloadName,
+                {
+                  name: 'Chronicle Project',
+                  extensions: ['chronicle'],
+                  mimeType: 'application/x-chronicle+zip',
+                },
+                blob
+              );
+              if (res.cancelled) return;
+              if (res.fileName) savedName = res.fileName;
+            } else {
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = downloadName;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+            }
+            recordToLibrary(saveSnapshot, 'local', savedName, null, null, 'chronicle');
 
             setStorageTarget('local');
             storageTargetRef.current = 'local';
@@ -4082,23 +4098,29 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return () => clearInterval(timer);
   }, [autoSaveEnabled, autoSaveInterval, book, saveProject]);
 
-  const exportAndDownload = useCallback(async () => {
-    if (!book) return;
+  const exportAndDownload = useCallback(async (): Promise<boolean> => {
+    if (!book) return false;
     try {
-      setIsLoading(true);
-      const epubBlob = await exportEpub(book);
-
-      const url = URL.createObjectURL(epubBlob);
-      const a = document.createElement('a');
-      a.href = url;
       const cleanTitle = (book.metadata.title || 'book').replace(/[^a-zA-Z0-9_-]/g, '_');
-      a.download = `${cleanTitle}.epub`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      const result = await saveFileWithDialog(
+        `${cleanTitle}.epub`,
+        {
+          name: 'EPUB Book',
+          extensions: ['epub'],
+          mimeType: 'application/epub+zip',
+        },
+        async () => {
+          setIsLoading(true);
+          return await exportEpub(book);
+        }
+      );
 
-      showNotification('success', `Exported "${book.metadata.title}.epub" successfully!`);
+      if (!result.saved) {
+        return false;
+      }
+
+      const exportedName = result.fileName || `${cleanTitle}.epub`;
+      showNotification('success', `Exported "${exportedName}" successfully!`);
 
       try {
         confetti({
@@ -4109,9 +4131,11 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       } catch {
         /* Confetti optional */
       }
+      return true;
     } catch (err: any) {
       console.error(err);
       showNotification('error', `Failed to export EPUB: ${err?.message || 'Error'}`);
+      return false;
     } finally {
       setIsLoading(false);
     }

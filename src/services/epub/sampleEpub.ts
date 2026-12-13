@@ -299,7 +299,7 @@ blockquote {
   const ncx = `<?xml version="1.0" encoding="utf-8"?>
 <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
   <head>
-    <meta name="dtb:uid" content="urn:uuid:alice-in-wonderland-demo"/>
+    <meta name="dtb:uid" content="urn:uuid:a11ce100-d330-4a11-8b00-000000000001"/>
     <meta name="dtb:depth" content="1"/>
     <meta name="dtb:totalPageCount" content="0"/>
     <meta name="dtb:maxPageNumber" content="0"/>
@@ -328,7 +328,7 @@ blockquote {
   const opf = `<?xml version="1.0" encoding="utf-8"?>
 <package version="3.0" unique-identifier="BookId" xmlns="http://www.idpf.org/2007/opf" xml:lang="${isPt ? 'pt-BR' : 'en'}">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
-    <dc:identifier id="BookId">urn:uuid:alice-in-wonderland-demo</dc:identifier>
+    <dc:identifier id="BookId">urn:uuid:a11ce100-d330-4a11-8b00-000000000001</dc:identifier>
     <dc:title>${bookTitle}</dc:title>
     <dc:creator id="creator">Lewis Carroll</dc:creator>
     <dc:language>${isPt ? 'pt-BR' : 'en'}</dc:language>
@@ -356,10 +356,6 @@ blockquote {
     <itemref idref="chapter2"/>
     <itemref idref="chapter3"/>
   </spine>
-  <guide>
-    <reference type="cover" title="Cover" href="Images/cover.svg"/>
-    <reference type="toc" title="Table of Contents" href="toc.ncx"/>
-  </guide>
 </package>`;
   zip.folder('OEBPS')?.file('content.opf', opf);
 
@@ -1100,7 +1096,7 @@ p {
   const ncx = `<?xml version="1.0" encoding="UTF-8"?>
 <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
   <head>
-    <meta name="dtb:uid" content="urn:uuid:new-manuscript"/>
+    <meta name="dtb:uid" content="urn:uuid:00000000-0000-4000-8000-000000000002"/>
     <meta name="dtb:depth" content="1"/>
     <meta name="dtb:totalPageCount" content="0"/>
     <meta name="dtb:maxPageNumber" content="0"/>
@@ -1119,12 +1115,12 @@ p {
   const opf = `<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" unique-identifier="pub-id" version="3.0">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="pub-id">urn:uuid:new-manuscript</dc:identifier>
+    <dc:identifier id="pub-id">urn:uuid:00000000-0000-4000-8000-000000000002</dc:identifier>
     <dc:title>${finalTitle}</dc:title>
     <dc:creator id="creator">${finalAuthor}</dc:creator>
     <dc:language>${isPt ? 'pt-BR' : 'en'}</dc:language>
     <dc:date>${new Date().toISOString().split('T')[0]}</dc:date>
-    <meta property="dcterms:modified">${new Date().toISOString()}</meta>
+    <meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')}</meta>
     <meta name="cover" content="cover-image"/>
   </metadata>
   <manifest>
@@ -1137,10 +1133,6 @@ p {
   <spine toc="ncx">
     <itemref idref="chapter1"/>
   </spine>
-  <guide>
-    <reference type="cover" title="Cover" href="Images/cover.svg"/>
-    <reference type="toc" title="Table of Contents" href="toc.ncx"/>
-  </guide>
 </package>`;
   zip.folder('OEBPS')?.file('content.opf', opf);
 

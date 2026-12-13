@@ -78,12 +78,15 @@ export const PdfSetupModal: React.FC<PdfSetupModalProps> = ({ onClose }) => {
 
   const handleExportPdf = async () => {
     try {
-      setIsGenerating(true);
-      showNotification('info', 'Typesetting publication-grade vector text PDF...');
       saveSettings();
 
       const options = buildOptions();
-      await exportToPdfDirect(book, options);
+      const exported = await exportToPdfDirect(book, options, () => {
+        setIsGenerating(true);
+        showNotification('info', 'Typesetting publication-grade vector text PDF...');
+      });
+      if (!exported) return;
+
       showNotification('success', `Exported "${book.metadata.title}.pdf" successfully!`);
       onClose();
     } catch (err: unknown) {

@@ -14,6 +14,7 @@ import {
 import { useEpub } from '../../context/EpubContext';
 import { useI18n } from '../../i18n/I18nContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { saveFileWithDialog } from '../../services/native/tauriFs';
 import {
   StarterThemeId,
   CustomTheme,
@@ -187,17 +188,18 @@ export const ThemeCustomizerModal: React.FC<ThemeCustomizerModalProps> = ({
   };
 
   // Export JSON
-  const handleExportJson = () => {
+  const handleExportJson = async () => {
     const jsonStr = exportCustomThemeToJson(currentDraftTheme);
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${currentDraftTheme.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-theme.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    const filename = `${currentDraftTheme.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-theme.json`;
+    await saveFileWithDialog(
+      filename,
+      {
+        name: 'JSON Theme',
+        extensions: ['json'],
+        mimeType: 'application/json',
+      },
+      jsonStr
+    );
   };
 
   return (

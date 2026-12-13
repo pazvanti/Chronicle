@@ -40,8 +40,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose }) => {
   if (!book) return null;
 
   const handleExportEpub = async () => {
-    await exportAndDownload();
-    onClose();
+    const exported = await exportAndDownload();
+    if (exported) onClose();
   };
 
   const handleOpenPdfModal = () => {
@@ -52,24 +52,24 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose }) => {
     setIsShunnModalOpen(true);
   };
 
-  const handleExportMarkdown = () => {
-    exportToMarkdown(book);
-    onClose();
+  const handleExportMarkdown = async () => {
+    const exported = await exportToMarkdown(book);
+    if (exported) onClose();
   };
 
-  const handleExportPlainText = () => {
-    exportToPlainText(book);
-    onClose();
+  const handleExportPlainText = async () => {
+    const exported = await exportToPlainText(book);
+    if (exported) onClose();
   };
 
-  const handleExportSingleHtml = () => {
-    exportToSingleHtml(book);
-    onClose();
+  const handleExportSingleHtml = async () => {
+    const exported = await exportToSingleHtml(book);
+    if (exported) onClose();
   };
 
-  const handleExportJson = () => {
-    exportToJson(book);
-    onClose();
+  const handleExportJson = async () => {
+    const exported = await exportToJson(book);
+    if (exported) onClose();
   };
 
   const handlePrintPdf = () => {

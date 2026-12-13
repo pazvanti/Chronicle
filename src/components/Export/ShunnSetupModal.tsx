@@ -32,9 +32,6 @@ export const ShunnSetupModal: React.FC<ShunnSetupModalProps> = ({ onClose }) => 
 
   const handleExport = async () => {
     try {
-      setIsGenerating(true);
-      showNotification('info', 'Compiling Shunn Modern Manuscript in standard DOCX format...');
-
       // Save for future exports
       updateStoredSettings({
         shunnLegalName: legalName,
@@ -61,7 +58,12 @@ export const ShunnSetupModal: React.FC<ShunnSetupModalProps> = ({ onClose }) => 
         fontSize: 12,
       };
 
-      await exportToShunnDocx(book, options);
+      const exported = await exportToShunnDocx(book, options, () => {
+        setIsGenerating(true);
+        showNotification('info', 'Compiling Shunn Modern Manuscript in standard DOCX format...');
+      });
+      if (!exported) return;
+
       showNotification('success', `Exported "${book.metadata.title}_Shunn_Manuscript.docx" successfully!`);
       onClose();
     } catch (err: any) {

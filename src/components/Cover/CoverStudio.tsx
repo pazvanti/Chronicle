@@ -2,6 +2,7 @@ import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { useEpub } from '../../context/EpubContext';
 import { escapeXml } from '../../services/epub/htmlUtils';
 import { isDefaultCover } from '../../services/epub/sampleEpub';
+import { saveFileWithDialog } from '../../services/native/tauriFs';
 import { useTranslation } from '../../i18n/I18nContext';
 import {
   Upload,
@@ -158,15 +159,29 @@ export const CoverStudio: React.FC = () => {
   };
 
   // Download raw current cover image
-  const handleDownloadCurrentCover = () => {
+  const handleDownloadCurrentCover = async () => {
     if (!book?.coverImageUrl) return;
-    const a = document.createElement('a');
-    a.href = book.coverImageUrl;
     const cleanTitle = (book.metadata?.title || 'book_cover').replace(/[^a-zA-Z0-9_-]/g, '_');
-    a.download = `${cleanTitle}_cover`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    const mediaType = book.coverMediaType || 'image/jpeg';
+    const ext =
+      mediaType.includes('png') ? 'png' :
+      mediaType.includes('svg') ? 'svg' :
+      mediaType.includes('webp') ? 'webp' :
+      'jpg';
+    const coverUrl = book.coverImageUrl;
+
+    await saveFileWithDialog(
+      `${cleanTitle}_cover.${ext}`,
+      {
+        name: 'Cover Image',
+        extensions: [ext],
+        mimeType: mediaType,
+      },
+      async () => {
+        const res = await fetch(coverUrl);
+        return await res.blob();
+      }
+    );
   };
 
   // Load existing cover image into the designer background
@@ -471,45 +486,64 @@ export const CoverStudio: React.FC = () => {
     showNotification('success', t('coverStudio.applyCoverToBook'));
   };
 
-  const handleDownloadHighResPng = () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1600;
-    canvas.height = 2400;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+  const handleDownloadHighResPng = async () => {
+    const cleanTitle = (titleText || 'cover').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const result = await saveFileWithDialog(
+      `${cleanTitle}_cover_1600x2400.png`,
+      {
+        name: 'PNG Image',
+        extensions: ['png'],
+        mimeType: 'image/png',
+      },
+      () =>
+        new Promise<Blob>((resolve, reject) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 1600;
+          canvas.height = 2400;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Canvas context unavailable'));
+            return;
+          }
 
-    const img = new Image();
-    const svgBlob = new Blob([generatedSvg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(svgBlob);
+          const img = new Image();
+          const svgBlob = new Blob([generatedSvg], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(svgBlob);
 
-    img.onload = () => {
-      ctx.drawImage(img, 0, 0, 1600, 2400);
-      URL.revokeObjectURL(url);
-      const pngUrl = canvas.toDataURL('image/png');
-      const a = document.createElement('a');
-      a.href = pngUrl;
-      const cleanTitle = (titleText || 'cover').replace(/[^a-zA-Z0-9_-]/g, '_');
-      a.download = `${cleanTitle}_cover_1600x2400.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+          img.onload = () => {
+            ctx.drawImage(img, 0, 0, 1600, 2400);
+            URL.revokeObjectURL(url);
+            canvas.toBlob(pngBlob => {
+              if (pngBlob) resolve(pngBlob);
+              else reject(new Error('Failed to encode PNG'));
+            }, 'image/png');
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error('Failed to render SVG cover'));
+          };
+          img.src = url;
+        })
+    );
+    if (result.saved) {
       showNotification('success', t('coverStudio.downloadImage'));
-    };
-    img.src = url;
+    }
   };
 
-  const handleDownloadCoverSvg = () => {
-    const blob = new Blob([generatedSvg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
+  const handleDownloadCoverSvg = async () => {
     const cleanTitle = (titleText || 'cover').replace(/[^a-zA-Z0-9_-]/g, '_');
-    a.download = `${cleanTitle}_cover.svg`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showNotification('success', t('coverStudio.saveSvg'));
+    const result = await saveFileWithDialog(
+      `${cleanTitle}_cover.svg`,
+      {
+        name: 'SVG Image',
+        extensions: ['svg'],
+        mimeType: 'image/svg+xml;charset=utf-8',
+      },
+      generatedSvg
+    );
+    if (result.saved) {
+      showNotification('success', t('coverStudio.saveSvg'));
+    }
   };
 
   if (!book) {

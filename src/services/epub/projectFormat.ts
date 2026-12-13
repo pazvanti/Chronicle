@@ -21,6 +21,7 @@ import {
   ProjectFolder,
 } from '../../types/project';
 import { wrapInXhtml, restoreAssetUrls } from './htmlUtils';
+import { normalizeBookIdentifier } from './epubExporter';
 
 export const CHRONICLE_PROJECT_EXTENSION = '.chronicle';
 export const CHRONICLE_PROJECT_MIME = 'application/x-chronicle+zip';
@@ -248,9 +249,9 @@ export async function parseChronicleProject(
       title: project.title,
       creator: project.author,
       language: 'en',
-      identifier: 'urn:uuid:project',
+      identifier: normalizeBookIdentifier(),
       publisher: '',
-      pubdate: new Date().toISOString(),
+      pubdate: new Date().toISOString().split('T')[0],
       rights: '',
       description: '',
       subjects: [],

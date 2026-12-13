@@ -6,6 +6,7 @@ import { ThemeCustomizerModal } from './ThemeCustomizerModal';
 import { FeedbackTab } from './FeedbackTab';
 import { exportCustomThemeToJson, parseCustomThemeFromJson } from '../../services/theme/customThemeService';
 import { testConnection, isTauri } from '../../services/cloud/webdavClient';
+import { saveFileWithDialog } from '../../services/native/tauriFs';
 import { WebDavConfig } from '../../types/cloud';
 import {
   Settings,
@@ -1501,15 +1502,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   type="button"
                                   onClick={() => {
                                     const json = exportCustomThemeToJson(customTheme);
-                                    const blob = new Blob([json], { type: 'application/json' });
-                                    const url = URL.createObjectURL(blob);
-                                    const a = document.createElement('a');
-                                    a.href = url;
-                                    a.download = `${customTheme.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-theme.json`;
-                                    document.body.appendChild(a);
-                                    a.click();
-                                    document.body.removeChild(a);
-                                    URL.revokeObjectURL(url);
+                                    const filename = `${customTheme.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-theme.json`;
+                                    void saveFileWithDialog(
+                                      filename,
+                                      {
+                                        name: 'JSON Theme',
+                                        extensions: ['json'],
+                                        mimeType: 'application/json',
+                                      },
+                                      json
+                                    );
                                   }}
                                   className="btn-secondary"
                                   style={{ padding: '4px 7px', fontSize: '0.72rem', borderRadius: '6px' }}
