@@ -22,6 +22,7 @@ export const WelcomeScreen: React.FC = () => {
     createNewBook,
     libraryItems,
     setIsLibraryOpen,
+    showNotification,
   } = useEpub();
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -56,6 +57,11 @@ export const WelcomeScreen: React.FC = () => {
         lower.endsWith('.docx')
       ) {
         loadAnyFile(file);
+      } else {
+        showNotification(
+          'info',
+          `Unsupported file format "${file.name}". Supported formats: .chronicle, .epub, .docx, and .md.`
+        );
       }
     }
   };

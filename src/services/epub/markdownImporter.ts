@@ -586,8 +586,6 @@ pre code {
   color: inherit;
   padding: 0;
 }
-  padding: 0;
-}
 hr {
   border: 0;
   border-top: 1px solid rgba(128, 128, 128, 0.3);

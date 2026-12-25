@@ -1,0 +1,1 @@
+import{Dt as e}from"./index-DFvqPsS-.js";async function t(){return e(`plugin:app|version`)}export{t as getVersion};

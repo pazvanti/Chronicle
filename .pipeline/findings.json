@@ -1,0 +1,79 @@
+[
+  {
+    "id": "docx-import-flow",
+    "title": "DOCX import entry points and session wiring",
+    "files": [
+      "src/context/EpubContext.tsx",
+      "src/services/epub/docxImporter.ts",
+      "src/services/native/tauriFs.ts",
+      "src-tauri/src/lib.rs",
+      "src/App.tsx",
+      "src/components/Welcome/WelcomeScreen.tsx",
+      "src/components/Welcome/WelcomeModal.tsx",
+      "src/components/Header.tsx",
+      "src/components/Library/LibraryView.tsx",
+      "src/components/Cloud/CloudFileBrowserModal.tsx",
+      "src/services/cloud/webdavClient.ts",
+      "src/services/library/libraryStorage.ts"
+    ],
+    "summary": "Verify every user-facing entry point routes .docx files into parseDocxToBook and that the resulting session is wired correctly. Three parse call sites in EpubContext.tsx: loadAnyFile (~L1950-1953, browser File path), openLocalDocument (~L2158-2161, Tauri readLocalBinaryFile path), loadFromCloud (~L3363-3366, cloud blob path) — all dispatch via isDocxFile() vs isMarkdownFile(). Entry surfaces: drag & drop (App.tsx L179), WelcomeScreen (L56) and WelcomeModal file inputs, Header, LibraryView, CloudFileBrowserModal, and the Tauri native picker filters in src-tauri/src/lib.rs; webdavClient.ts (~L344) classifies .docx for cloud listings; libraryStorage recordToLibrary supports fileType 'docx' (EpubContext.tsx L714-721). Audit that: import creates a session with isDirty=true and a '<name>.chronicle' save target (original DOCX never overwritten), shows the 'Imported DOCX' notification, records to the library, and that caller error handling surfaces parse failures ('Failed to open file: ...'). Report inconsistencies (e.g. an entry point missing .docx support) — no code changes.",
+    "status": "done",
+    "plan": ".pipeline/plans/docx-import-flow.md",
+    "report": ".pipeline/reports/docx-import-flow.md",
+    "verdict": "FAIL — 1 critical (re-import destroys saved .chronicle sidecar edits), 2 major, 2 minor; original .docx never mutated; dynamic probe 9/9 PASS"
+  },
+  {
+    "id": "chapter-splitting-strategies",
+    "title": "Automatic chapter-splitting logic (strategies A-D)",
+    "files": [
+      "src/services/epub/docxImporter.ts"
+    ],
+    "summary": "Verify the core requirement: a DOCX is automatically parsed and split into chapters. Audit splitDocxBlocksIntoChapters (docxImporter.ts L733+) and its four strategies: (A) Word heading styles (Heading 1/2 promoted via parseStylesMap L194 / resolveStyleSemantics L229) become h1 chapter boundaries; (B) heuristic text headings via CHAPTER_HEADING_PATTERN (L65: 'Chapter N', Prologue, Epilogue, Part, multi-language, numerals/roman/words) plus isLikelyStandaloneHeading (L709, bold/centered/short, 90-char limit); (C) explicit page breaks (w:br type=page / pageBreakBefore) as boundaries; (D) single-chapter fallback when no boundaries found. Also audit frontmatter/title stripping before the first chapter, SCENE_BREAK_PATTERN (L68) handling, chapter title derivation (extractChapterTitle-style logic), and ordering/merging of boundaries. Trace concrete synthetic documents (heading-styled doc, 'Chapter One'-style doc, page-break-only doc, plain prose doc) through the code and confirm each produces the expected chapter set. Report mis-splits, missed boundaries, or duplicate/empty chapters — no code changes.",
+    "status": "done",
+    "plan": ".pipeline/plans/chapter-splitting-strategies.md",
+    "report": ".pipeline/reports/chapter-splitting-strategies.md",
+    "verdict": "PARTIALLY MET — A/B/D PASS-WITH-CONCERNS or PASS; C FAIL (title duplication user-visible); 4 major (spurious 'Introduction' frontmatter chapter, mid-prose over-splits, English-only number words, C duplication) + 4 minor"
+  },
+  {
+    "id": "docx-content-fidelity",
+    "title": "Content parsing fidelity (runs, paragraphs, tables, lists, images, styles)",
+    "files": [
+      "src/services/epub/docxImporter.ts",
+      "src/services/epub/htmlUtils.ts"
+    ],
+    "summary": "Verify body content is faithfully converted to HTML: parseRun (L361: bold/italic/underline/strike/code/sup/sub, run properties rPr), parseParagraph (L446: alignment, indentation, spacing, page breaks, scene-break detection), parseTable (L599: semantic <table> output with rows/cells), collectBodyElements (L660: block iteration incl. nested structures), blocksToHtml (L678), lists via numbering.xml (parseNumberingMap L278 → ul/ol with numId→ilvl), images via document.xml.rels (parseDocumentRels L327) extracted into OEBPS/Images with MIME mapping (MIME_BY_EXT L53) and asset-URL injection, style resolution from styles.xml (parseStylesMap/resolveStyleSemantics: headings, alignment, fonts), and text escaping (escapeHtml L78, escapeXml in htmlUtils). Check HTML well-formedness of output, attribute correctness (src/alt), handling of <, >, & in text, and blank/whitespace handling. Report fidelity gaps or malformed-HTML risks — no code changes.",
+    "status": "done",
+    "plan": ".pipeline/plans/docx-content-fidelity.md",
+    "report": ".pipeline/reports/docx-content-fidelity.md",
+    "verdict": "PASS-WITH-CONCERNS — 32 PASS / 15 CONCERN / 5 FAIL of 52 features; 0 critical; majors: tracked changes/field results/nested tables/textboxes dropped, merged cells flattened, nested lists flattened, unvalidated javascript: hrefs"
+  },
+  {
+    "id": "metadata-and-book-structure",
+    "title": "Book metadata, TOC/manifest/spine, and XHTML assembly",
+    "files": [
+      "src/services/epub/docxImporter.ts",
+      "src/services/epub/epubExporter.ts",
+      "src/services/epub/markdownImporter.ts",
+      "src/services/epub/htmlUtils.ts"
+    ],
+    "summary": "Verify parseDocxToBook (docxImporter.ts L973+) produces a coherent EpubBook: metadata from docProps/core.xml via parseCoreProperties (L154: title/author/dates) with filename fallbacks; identifier normalization via normalizeBookIdentifier (epubExporter.ts L41) producing a valid urn:uuid; language handling (hardcoded 'en' — assess impact); per-chapter word counts (calculateWordCount, htmlUtils L9); shared CSS from getDefaultMarkdownStyles (markdownImporter.ts L516, used at docxImporter L1102); XHTML wrapping via wrapInXhtml (L1147) with correct link to ../Styles/style.css and lang attribute; TOC/nav, manifest (chapters, css, images), and spine construction; cover-image detection. Verify unique IDs/hrefs across chapters and assets and that the structure would pass downstream .chronicle save / EPUB export consumers. Report structural defects — no code changes.",
+    "status": "done",
+    "plan": ".pipeline/plans/metadata-and-book-structure.md",
+    "report": ".pipeline/reports/metadata-and-book-structure.md",
+    "verdict": "PASS-WITH-CONCERNS — 0 critical, 1 major (language hardcoded 'en' ignoring dc:language), several minors (random identifier per import, discarded core.xml fields, no cover detection, flat TOC)"
+  },
+  {
+    "id": "error-handling-and-robustness",
+    "title": "Error handling, edge cases, and resource lifecycle",
+    "files": [
+      "src/services/epub/docxImporter.ts",
+      "src/context/EpubContext.tsx",
+      "src/services/native/tauriFs.ts"
+    ],
+    "summary": "Verify graceful behavior on malformed or unusual input: invalid ZIP / wrong magic bytes (renamed .doc that is actually OLE), missing word/document.xml (parseDocxToBook throws — confirm each caller catches and notifies 'Failed to open file: ...'), XML parse errors, missing/empty <w:body>, completely empty document (expect deterministic single-chapter outcome), missing styles.xml/numbering.xml/rels (fallback paths in parseStylesMap/parseNumberingMap/parseDocumentRels), images with unresolved rels or unsupported MIME. Audit resource lifecycle: URL.createObjectURL for extracted images is never revoked (potential leak across sessions/re-imports) — quantify. Audit ID-collision risks (duplicate element/manifest IDs), isDocxFile extension-only detection (L73) false positives/negatives, and very large documents (memory/DOMParser). Verify each failure mode ends in a user-visible notification rather than a crash or silent empty book. Report weaknesses ranked by severity — no code changes.",
+    "status": "done",
+    "plan": ".pipeline/plans/error-handling-and-robustness.md",
+    "report": ".pipeline/reports/error-handling-and-robustness.md",
+    "verdict": "PASS-WITH-CONCERNS — 0 critical, 4 major (silent STORE-corruption acceptance, raw JSZip error text shown, never-revoked blob URLs, silent content drops), 4 minor; all failures caught+notified at 3 call sites; 16/16 adversarial fixtures executed"
+  }
+]

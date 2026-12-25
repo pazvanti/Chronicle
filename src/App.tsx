@@ -180,6 +180,11 @@ const AppContent: React.FC = () => {
       ) {
         stopAudio();
         loadAnyFile(file);
+      } else {
+        showNotification(
+          'info',
+          `Unsupported file format "${file.name}". Supported formats: .chronicle, .epub, .docx, and .md.`
+        );
       }
     }
   };

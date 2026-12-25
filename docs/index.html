@@ -79,6 +79,7 @@
             "Offline Kokoro Text-to-Speech Voices (WebGPU/WASM)",
             "Built-In Graphic Book Cover Designer",
             "Deep Worldbuilding Codex for Characters & Locations",
+            "Instant DOCX, Markdown & EPUB Manuscript Import with Automatic Chapter Splitting",
             "Print-Ready PDF, Standard EPUB 3, and Shunn DOCX Exporters"
           ],
           "image": "assets/screenshot-editor.png"
@@ -398,10 +399,11 @@
                   stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
-                <span><strong>Instant Markdown &amp; EPUB Manuscript Import:</strong> Drag and drop any
-                  <code>.md</code>, <code>.markdown</code>, or <code>.epub</code> file. Markdown files are automatically
-                  split into structured chapters on top-level headings (<code>#</code>), with YAML frontmatter parsing,
-                  formatted tables, and images preserved.</span>
+                <span><strong>Instant DOCX, Markdown &amp; EPUB Manuscript Import:</strong> Drag and drop any
+                  <code>.docx</code>, <code>.md</code>, <code>.markdown</code>, or <code>.epub</code> file. Word
+                  and Markdown manuscripts are automatically split into structured chapters—detecting Word headings,
+                  chapter titles, page breaks, or top-level <code>#</code> headings—with metadata, formatted tables,
+                  lists, footnotes, and embedded images preserved.</span>
               </li>
               <li class="showcase-feature-item">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -1518,7 +1520,7 @@
           </p>
         </div>
 
-        <!-- 15. Instant Markdown & EPUB Import (span 2) -->
+        <!-- 15. Instant DOCX, Markdown & EPUB Import (span 2) -->
         <div class="craft-card craft-card-span-2">
           <div class="craft-icon-box">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1528,18 +1530,19 @@
               <line x1="9" y1="15" x2="15" y2="15"></line>
             </svg>
           </div>
-          <h3 class="craft-title">Instant Markdown &amp; EPUB Import</h3>
+          <h3 class="craft-title">Instant DOCX, Markdown &amp; EPUB Import</h3>
           <p class="craft-desc">
-            Bring your manuscripts into Chronicle with zero friction. Drag-and-drop any standard <code>.md</code>,
-            <code>.markdown</code>, or <code>.epub</code> file. Markdown files are automatically split into chapters
-            based on top-level headings (<code>#</code>), complete with YAML frontmatter parsing, formatted tables, code
-            blocks, and embedded images. Edit freely and save as an open <code>.chronicle</code> project.
+            Bring your manuscripts into Chronicle with zero friction. Drag-and-drop any standard <code>.docx</code>,
+            <code>.md</code>, <code>.markdown</code>, or <code>.epub</code> file. Word documents and Markdown files are
+            automatically split into chapters—detecting Word heading styles, chapter titles, page breaks, or top-level
+            headings (<code>#</code>)—complete with metadata, formatted tables, lists, footnotes, code blocks, and
+            embedded images. Edit freely and save as an open <code>.chronicle</code> project.
           </p>
           <div class="timeline-beats-preview">
-            <span class="beat-tag">Auto Chapter Split (# H1)</span>
+            <span class="beat-tag">DOCX Chapter &amp; Title Split</span>
+            <span class="beat-tag">Markdown (# H1 Split)</span>
             <span class="beat-tag">Standard EPUB 2/3</span>
-            <span class="beat-tag">YAML Frontmatter</span>
-            <span class="beat-tag">Tables &amp; Code Blocks</span>
+            <span class="beat-tag">Tables, Notes &amp; Images</span>
           </div>
         </div>
 
@@ -1676,8 +1679,8 @@
 
               <tr>
                 <td>
-                  <span class="comp-feature-name">Markdown &amp; EPUB Import</span>
-                  <span class="comp-feature-sub">Automatic H1 chapter split, YAML metadata &amp; tables</span>
+                  <span class="comp-feature-name">DOCX, Markdown &amp; EPUB Import</span>
+                  <span class="comp-feature-sub">Automatic chapter split, title detection, tables &amp; images</span>
                 </td>
                 <td class="col-chronicle">
                   <span class="comp-badge-check">
@@ -1685,7 +1688,7 @@
                       stroke-width="2.8">
                       <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
-                    Auto-split Markdown (#) &amp; reflowable EPUB
+                    Auto-split DOCX, Markdown (#) &amp; EPUB
                   </span>
                 </td>
                 <td><span class="comp-badge-warn">Complex multi-file import</span></td>

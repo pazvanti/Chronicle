@@ -1807,6 +1807,19 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
       const remaining = openFilesRef.current.filter(s => s.id !== fileId);
 
+      // Revoke asset blob URLs belonging solely to the closed session
+      if (!remaining.some(s => s.book === target.book)) {
+        for (const asset of target.book.assets) {
+          if (asset.blobUrl && asset.blobUrl.startsWith('blob:')) {
+            try {
+              URL.revokeObjectURL(asset.blobUrl);
+            } catch {
+              /* ignore */
+            }
+          }
+        }
+      }
+
       if (remaining.length === 0) {
         // Last file closed: create a new blank manuscript
         await createNewBook(undefined, undefined, true);
@@ -1954,10 +1967,14 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             : await parseMarkdownToBook(await file.text(), file.name);
           const extRe = isDocx ? /\.docx$/i : /\.(md|markdown|mdown|mkd)$/i;
           const chroniclePath = nativePath ? nativePath.replace(extRe, '.chronicle') : null;
+          const sidecarExists =
+            isTauri() && chroniclePath ? await checkLocalFileExists(chroniclePath) : false;
+
+          // Keep localFilePath null until explicit Save so auto-save never overwrites an existing .chronicle sidecar
           const newSession = createSessionFromBook(
             importedBook,
             'local',
-            chroniclePath,
+            null,
             null,
             true,
             importedBook.chapters[0]?.id || null
@@ -1979,8 +1996,8 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           }
           setStorageTarget('local');
           storageTargetRef.current = 'local';
-          setLocalFilePath(chroniclePath);
-          localFilePathRef.current = chroniclePath;
+          setLocalFilePath(null);
+          localFilePathRef.current = null;
           setCloudFileName(null);
           cloudFileNameRef.current = null;
           setCastPresenceData(null);
@@ -1990,22 +2007,30 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           setIsDirty(true);
           isDirtyRef.current = true;
           setViewModeState('editor');
-          if (isTauri() && chroniclePath) {
-            saveDesktopSession(chroniclePath, importedBook.chapters[0]?.id || null);
+          try {
+            if (isTauri() && nativePath) {
+              saveDesktopSession(nativePath, importedBook.chapters[0]?.id || null);
+            }
+            recordToLibrary(
+              importedBook,
+              'local',
+              nativePath || null,
+              null,
+              null,
+              isDocx ? 'docx' : 'markdown'
+            );
+          } catch (persistErr) {
+            console.warn('[Chronicle] Non-fatal post-import persistence error:', persistErr);
           }
-          recordToLibrary(
-            importedBook,
-            'local',
-            chroniclePath,
-            null,
-            null,
-            isDocx ? 'docx' : 'markdown'
-          );
           showNotification(
             'success',
-            `Imported ${isDocx ? 'DOCX' : 'Markdown'} "${importedBook.metadata.title}" (${importedBook.chapters.length} chapter${
-              importedBook.chapters.length === 1 ? '' : 's'
-            })! Ready to edit and save as .chronicle`
+            sidecarExists
+              ? `Imported ${isDocx ? 'DOCX' : 'Markdown'} "${importedBook.metadata.title}" (${importedBook.chapters.length} chapter${
+                  importedBook.chapters.length === 1 ? '' : 's'
+                }). An existing .chronicle file was found nearby—use Save to pick a destination without overwriting it.`
+              : `Imported ${isDocx ? 'DOCX' : 'Markdown'} "${importedBook.metadata.title}" (${importedBook.chapters.length} chapter${
+                  importedBook.chapters.length === 1 ? '' : 's'
+                })! Ready to edit and save as .chronicle`
           );
         } else {
           const parsed = await parseEpub(buffer, file.name);
@@ -2165,11 +2190,14 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             : (importedBook.chapters[0]?.id || null);
           const extRe = isDocx ? /\.docx$/i : /\.(md|markdown|mdown|mkd)$/i;
           const chroniclePath = filePath.replace(extRe, '.chronicle');
+          const sidecarExists =
+            isTauri() && chroniclePath ? await checkLocalFileExists(chroniclePath) : false;
 
+          // Keep localFilePath null until explicit Save so auto-save never overwrites an existing .chronicle sidecar
           const newSession = createSessionFromBook(
             importedBook,
             'local',
-            chroniclePath,
+            null,
             null,
             true,
             targetChapterId
@@ -2191,38 +2219,46 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           }
           setStorageTarget('local');
           storageTargetRef.current = 'local';
-          setLocalFilePath(chroniclePath);
-          localFilePathRef.current = chroniclePath;
+          setLocalFilePath(null);
+          localFilePathRef.current = null;
           setCloudFileName(null);
           cloudFileNameRef.current = null;
           setCastPresenceData(null);
           castPresenceDataRef.current = null;
           setIsPresenceCacheValid(false);
           isPresenceCacheValidRef.current = false;
-          setIsDirtyState(true);
+          setIsDirty(true);
           isDirtyRef.current = true;
           setViewModeState('editor');
-          if (isTauri()) {
-            saveDesktopSession(filePath, targetChapterId);
+          try {
+            if (isTauri()) {
+              saveDesktopSession(filePath, targetChapterId);
+            }
+            recordToLibrary(
+              importedBook,
+              'local',
+              filePath,
+              null,
+              null,
+              isDocx ? 'docx' : 'markdown'
+            );
+          } catch (persistErr) {
+            console.warn('[Chronicle] Non-fatal post-import persistence error:', persistErr);
           }
-          recordToLibrary(
-            importedBook,
-            'local',
-            chroniclePath,
-            null,
-            null,
-            isDocx ? 'docx' : 'markdown'
-          );
           if (isRestore) {
             const ch = importedBook.chapters.find(c => c.id === targetChapterId);
             const chTitle = ch?.title ? ` at "${ch.title}"` : '';
-            showNotification('info', `Resumed "${importedBook.metadata.title}"${chTitle}`);
+            showNotification('info', `Re-opened unsaved import "${importedBook.metadata.title}"${chTitle}`);
           } else {
             showNotification(
               'success',
-              `Imported ${isDocx ? 'DOCX' : 'Markdown'} "${importedBook.metadata.title}" (${importedBook.chapters.length} chapter${
-                importedBook.chapters.length === 1 ? '' : 's'
-              })! Ready to edit and save as .chronicle`
+              sidecarExists
+                ? `Imported ${isDocx ? 'DOCX' : 'Markdown'} "${importedBook.metadata.title}" (${importedBook.chapters.length} chapter${
+                    importedBook.chapters.length === 1 ? '' : 's'
+                  }). An existing .chronicle file was found nearby—use Save to choose a destination without overwriting it.`
+                : `Imported ${isDocx ? 'DOCX' : 'Markdown'} "${importedBook.metadata.title}" (${importedBook.chapters.length} chapter${
+                    importedBook.chapters.length === 1 ? '' : 's'
+                  })! Ready to edit and save as .chronicle`
             );
           }
         } else {
@@ -3283,7 +3319,10 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
         const blob = await downloadFile(activeConfig, href);
         const buffer = await blob.arrayBuffer();
-        const lower = filename.toLowerCase();
+        const hrefClean = href.split('?')[0].split('#')[0];
+        const hrefFileName = decodeURIComponent(hrefClean.split('/').pop() || '');
+        const formatName = hrefFileName.includes('.') ? hrefFileName : filename;
+        const lower = formatName.toLowerCase();
 
         if (lower.endsWith('.chronicle')) {
           const projectBook = await parseChronicleProject(buffer, filename);
@@ -3360,22 +3399,31 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           } else {
             showNotification('success', `Opened Chronicle "${projectBook.metadata.title}" from WebDAV!`);
           }
-        } else if (isMarkdownFile(filename) || isDocxFile(filename)) {
-          const isDocx = isDocxFile(filename);
+        } else if (isMarkdownFile(formatName) || isDocxFile(formatName)) {
+          const isDocx = isDocxFile(formatName);
           const importedBook = isDocx
-            ? await parseDocxToBook(await blob.arrayBuffer(), filename)
-            : await parseMarkdownToBook(await blob.text(), filename);
+            ? await parseDocxToBook(buffer, formatName)
+            : await parseMarkdownToBook(await blob.text(), formatName);
           const targetChapterId = (restoreChapterId && importedBook.chapters.some(c => c.id === restoreChapterId))
             ? restoreChapterId
             : (importedBook.chapters[0]?.id || null);
           const extRe = isDocx ? /\.docx$/i : /\.(md|markdown|mdown|mkd)$/i;
           const destCloudName = storedPath.replace(extRe, '.chronicle');
 
+          let cloudSidecarExists = false;
+          try {
+            const sidecarMeta = await getFileMetadata(activeConfig, destCloudName);
+            cloudSidecarExists = Boolean(sidecarMeta?.exists);
+          } catch {
+            /* ignore metadata probe errors */
+          }
+
+          // Keep cloudFileName null until explicit Save so auto-save never overwrites an existing cloud .chronicle
           const newSession = createSessionFromBook(
             importedBook,
             'cloud',
             null,
-            destCloudName,
+            null,
             true,
             targetChapterId,
             undefined,
@@ -3383,7 +3431,7 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           );
 
           const existingIndex = openFilesRef.current.findIndex(
-            s => s.storageTarget === 'cloud' && (s.cloudFileName === destCloudName || (s.cloudHref && s.cloudHref === href))
+            s => s.storageTarget === 'cloud' && (s.cloudHref && s.cloudHref === href)
           );
           let sessionToUse = newSession;
           let nextFiles: OpenFileSession[];
@@ -3414,42 +3462,50 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           storageTargetRef.current = 'cloud';
           setLocalFilePath(null);
           localFilePathRef.current = null;
-          setCloudFileName(destCloudName);
-          cloudFileNameRef.current = destCloudName;
+          setCloudFileName(null);
+          cloudFileNameRef.current = null;
           cloudHrefRef.current = href;
           cloudLastModifiedRef.current = cloudMeta.lastModified;
           cloudLastModifiedTimestampRef.current = cloudMeta.lastModifiedTimestamp;
           cloudEtagRef.current = cloudMeta.etag;
           cloudSizeRef.current = cloudMeta.size;
 
-          if (isTauri()) {
-            saveCloudDesktopSession(href, destCloudName, targetChapterId);
+          try {
+            if (isTauri()) {
+              saveCloudDesktopSession(href, formatName, targetChapterId);
+            }
+            recordToLibrary(
+              importedBook,
+              'cloud',
+              null,
+              href,
+              formatName,
+              isDocx ? 'docx' : 'markdown'
+            );
+          } catch (persistErr) {
+            console.warn('[Chronicle] Non-fatal post-import cloud persistence error:', persistErr);
           }
-          recordToLibrary(
-            importedBook,
-            'cloud',
-            null,
-            href,
-            destCloudName,
-            isDocx ? 'docx' : 'markdown'
-          );
           setCastPresenceData(null);
           castPresenceDataRef.current = null;
           setIsPresenceCacheValid(false);
           isPresenceCacheValidRef.current = false;
-          setIsDirtyState(true);
+          setIsDirty(true);
           isDirtyRef.current = true;
           setViewModeState('editor');
           if (isRestore) {
             const ch = importedBook.chapters.find(c => c.id === targetChapterId);
             const chTitle = ch?.title ? ` at "${ch.title}"` : '';
-            showNotification('info', `Resumed "${importedBook.metadata.title}"${chTitle} from WebDAV cloud`);
+            showNotification('info', `Re-opened unsaved import "${importedBook.metadata.title}"${chTitle} from WebDAV cloud`);
           } else {
             showNotification(
               'success',
-              `Imported ${isDocx ? 'DOCX' : 'Markdown'} "${importedBook.metadata.title}" (${importedBook.chapters.length} chapter${
-                importedBook.chapters.length === 1 ? '' : 's'
-              }) from WebDAV!`
+              cloudSidecarExists
+                ? `Imported ${isDocx ? 'DOCX' : 'Markdown'} "${importedBook.metadata.title}" (${importedBook.chapters.length} chapter${
+                    importedBook.chapters.length === 1 ? '' : 's'
+                  }) from WebDAV. An existing .chronicle file was found—use Save to choose a destination.`
+                : `Imported ${isDocx ? 'DOCX' : 'Markdown'} "${importedBook.metadata.title}" (${importedBook.chapters.length} chapter${
+                    importedBook.chapters.length === 1 ? '' : 's'
+                  }) from WebDAV!`
             );
           }
         } else {
@@ -3990,6 +4046,10 @@ export const EpubProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 showNotification('info', 'Please configure your WebDAV server to save to cloud storage.');
               }
             }
+            return;
+          }
+          if (!isAutoSave && !customFilename && !cloudFileNameRef.current) {
+            setIsSaveAsOpen(true);
             return;
           }
 

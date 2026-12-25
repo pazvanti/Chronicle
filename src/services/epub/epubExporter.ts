@@ -44,7 +44,7 @@ export function normalizeBookIdentifier(rawIdentifier?: string): string {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
       return `urn:uuid:${crypto.randomUUID()}`;
     }
-    return deterministicUuidUrn('chronicle-default-book');
+    return deterministicUuidUrn(`chronicle-book-${Date.now()}-${Math.random()}`);
   }
   if (/^urn:uuid:/i.test(trimmed)) {
     if (VALID_UUID_URN_RE.test(trimmed)) {
